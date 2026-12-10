@@ -234,7 +234,9 @@ export function MessageList({ email, messageType, onMessageSelect, selectedMessa
                 key={message.id}
                 onClick={() => onMessageSelect(message.id, messageType)}
                 className={cn(
-                  "p-3 hover:bg-primary/5 cursor-pointer group",
+                  // See shared-message-list: hover-only styling on touch
+                  // screens makes iOS Safari require a double tap to click.
+                  "p-3 cursor-pointer touch-manipulation active:bg-primary/10 [@media(hover:hover)]:hover:bg-primary/5 group",
                   selectedMessageId === message.id && "bg-primary/10"
                 )}
               >
@@ -252,7 +254,9 @@ export function MessageList({ email, messageType, onMessageSelect, selectedMessa
                       </span>
                     </div>
                   </div>
-                  <div className="opacity-0 group-hover:opacity-100 flex gap-1" onClick={(e) => e.stopPropagation()}>
+                  {/* Visible on touch (hover-reveal would leave invisible
+                      tap targets); hover-reveal only where hover exists. */}
+                  <div className="flex gap-1 opacity-60 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
                     <ShareMessageDialog
                       emailId={email.id}
                       messageId={message.id}

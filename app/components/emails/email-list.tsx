@@ -294,7 +294,7 @@ export function EmailList({ onEmailSelect, selectedEmailId }: EmailListProps) {
                       </div>
                     </div>
                   </Button>
-                  <div className="opacity-0 group-hover:opacity-100 flex gap-1 pr-2">
+                  <div className="flex gap-1 pr-2 opacity-60 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
                     <ShareDialog
                       emailId={email.id}
                       emailAddress={email.address}

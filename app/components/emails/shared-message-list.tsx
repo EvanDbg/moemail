@@ -89,7 +89,12 @@ export function SharedMessageList({
                 key={message.id}
                 onClick={() => onMessageSelect(message.id)}
                 className={cn(
-                  "p-3 hover:bg-primary/5 cursor-pointer",
+                  // Hover styling only on devices that can actually hover:
+                  // on touch screens iOS Safari treats the first tap as
+                  // "hover" and only fires the click on the second tap.
+                  // touch-manipulation likewise stops the browser from
+                  // waiting to see if the tap is a double-tap zoom.
+                  "p-3 cursor-pointer touch-manipulation active:bg-primary/10 [@media(hover:hover)]:hover:bg-primary/5",
                   selectedMessageId === message.id && "bg-primary/10"
                 )}
               >
