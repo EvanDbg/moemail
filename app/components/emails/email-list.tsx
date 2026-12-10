@@ -46,6 +46,11 @@ interface EmailResponse {
 
 export function EmailList({ onEmailSelect, selectedEmailId }: EmailListProps) {
   const { data: session } = useSession()
+  // Only the signed-in user's identity matters here. The session object gets a
+  // new reference whenever NextAuth refetches it (e.g. when the window regains
+  // focus), which must not reset the mailbox list or clear the selection.
+  const userId = session?.user?.id ?? session?.user?.email ?? null
+  const prevUserIdRef = useRef<string | null>(null)
   const { config } = useConfig()
   const { role } = useUserRole()
   const t = useTranslations("emails.list")
@@ -162,18 +167,26 @@ export function EmailList({ onEmailSelect, selectedEmailId }: EmailListProps) {
   }, [searchQuery])
 
   useEffect(() => {
-    if (!session) {
+    if (!userId) {
       return
     }
 
-    setLoading(true)
-    setRefreshing(false)
-    setLoadingMore(false)
-    setEmails([])
-    setNextCursor(null)
-    onEmailSelect(null)
+    // Only a real sign-in / account switch resets the list and the selection.
+    // A search change just refetches and replaces the list in place, and a
+    // session refetch with the same user changes nothing at all.
+    const userChanged = prevUserIdRef.current !== userId
+    prevUserIdRef.current = userId
+
+    if (userChanged) {
+      setLoading(true)
+      setRefreshing(false)
+      setLoadingMore(false)
+      setEmails([])
+      setNextCursor(null)
+      onEmailSelect(null)
+    }
     fetchEmails({ search: debouncedSearchQuery, resetList: true })
-  }, [debouncedSearchQuery, fetchEmails, onEmailSelect, session])
+  }, [debouncedSearchQuery, fetchEmails, onEmailSelect, userId])
 
   const handleDelete = async (email: Email) => {
     try {
