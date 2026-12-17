@@ -62,7 +62,7 @@ export function SharedEmailPageClient({
     messagesRef.current = messages
   }, [messages])
 
-  const fetchMessages = async (cursor?: string) => {
+  const fetchMessages = async (cursor?: string, isPoll = false) => {
     try {
       if (cursor) {
         setLoadingMore(true)
@@ -72,13 +72,16 @@ export function SharedEmailPageClient({
       if (cursor) {
         url.searchParams.set('cursor', cursor)
       }
+      if (isPoll) {
+        url.searchParams.set('poll', '1')
+      }
 
       const messagesResponse = await fetch(url)
       if (messagesResponse.ok) {
         const messagesData = await messagesResponse.json() as {
           messages: Message[]
           nextCursor: string | null
-          total: number
+          total: number | null
         }
 
         if (!cursor) {
@@ -95,19 +98,19 @@ export function SharedEmailPageClient({
             // 没有重复，直接使用新消息
             setMessages(newMessages)
             setNextCursor(messagesData.nextCursor)
-            setTotal(messagesData.total)
+            if (messagesData.total !== null) setTotal(messagesData.total)
             return
           }
           // 有重复，只添加新的消息
           const uniqueNewMessages = newMessages.slice(0, lastDuplicateIndex)
           setMessages([...uniqueNewMessages, ...oldMessages])
-          setTotal(messagesData.total)
+          if (messagesData.total !== null) setTotal(messagesData.total)
           return
         }
         // 加载更多：追加到列表末尾
         setMessages(prev => [...prev, ...(messagesData.messages || [])])
         setNextCursor(messagesData.nextCursor)
-        setTotal(messagesData.total)
+        if (messagesData.total !== null) setTotal(messagesData.total)
       }
     } catch (err) {
       console.error("Failed to fetch messages:", err)
@@ -120,8 +123,8 @@ export function SharedEmailPageClient({
   const startPolling = () => {
     stopPolling()
     pollTimeoutRef.current = setInterval(() => {
-      if (!refreshing && !loadingMore) {
-        fetchMessages()
+      if (!document.hidden && !refreshing && !loadingMore) {
+        fetchMessages(undefined, true)
       }
     }, EMAIL_CONFIG.POLL_INTERVAL)
   }
@@ -141,8 +144,13 @@ export function SharedEmailPageClient({
   // 启动轮询
   useEffect(() => {
     startPolling()
+    const onVisible = () => {
+      if (!document.hidden) fetchMessages(undefined, true)
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       stopPolling()
+      document.removeEventListener('visibilitychange', onVisible)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])

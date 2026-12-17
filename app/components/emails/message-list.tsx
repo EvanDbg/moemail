@@ -45,7 +45,7 @@ interface MessageListProps {
 interface MessageResponse {
   messages: Message[]
   nextCursor: string | null
-  total: number
+  total: number | null
 }
 
 export function MessageList({ email, messageType, onMessageSelect, selectedMessageId, refreshTrigger }: MessageListProps) {
@@ -68,7 +68,7 @@ export function MessageList({ email, messageType, onMessageSelect, selectedMessa
     messagesRef.current = messages
   }, [messages])
 
-  const fetchMessages = async (cursor?: string) => {
+  const fetchMessages = async (cursor?: string, isPoll = false) => {
     try {
       const url = new URL(`/api/emails/${email.id}`, window.location.origin)
       if (messageType === 'sent') {
@@ -76,6 +76,9 @@ export function MessageList({ email, messageType, onMessageSelect, selectedMessa
       }
       if (cursor) {
         url.searchParams.set('cursor', cursor)
+      }
+      if (isPoll) {
+        url.searchParams.set('poll', '1')
       }
       const response = await fetch(url)
       const data = await response.json() as MessageResponse
@@ -91,17 +94,17 @@ export function MessageList({ email, messageType, onMessageSelect, selectedMessa
         if (lastDuplicateIndex === -1) {
           setMessages(newMessages)
           setNextCursor(data.nextCursor)
-          setTotal(data.total)
+          if (data.total !== null) setTotal(data.total)
           return
         }
         const uniqueNewMessages = newMessages.slice(0, lastDuplicateIndex)
         setMessages([...uniqueNewMessages, ...oldMessages])
-        setTotal(data.total)
+        if (data.total !== null) setTotal(data.total)
         return
       }
       setMessages(prev => [...prev, ...data.messages])
       setNextCursor(data.nextCursor)
-      setTotal(data.total)
+      if (data.total !== null) setTotal(data.total)
     } catch (error) {
       console.error("Failed to fetch messages:", error)
     } finally {
@@ -114,8 +117,8 @@ export function MessageList({ email, messageType, onMessageSelect, selectedMessa
   const startPolling = () => {
     stopPolling()
     pollTimeoutRef.current = setInterval(() => {
-      if (!refreshing && !loadingMore) {
-        fetchMessages()
+      if (!document.hidden && !refreshing && !loadingMore) {
+        fetchMessages(undefined, true)
       }
     }, EMAIL_CONFIG.POLL_INTERVAL)
   }
@@ -190,10 +193,15 @@ export function MessageList({ email, messageType, onMessageSelect, selectedMessa
     setLoading(true)
     setNextCursor(null)
     fetchMessages()
-    startPolling() 
+    startPolling()
+    const onVisible = () => {
+      if (!document.hidden) fetchMessages(undefined, true)
+    }
+    document.addEventListener('visibilitychange', onVisible)
 
     return () => {
-      stopPolling() 
+      stopPolling()
+      document.removeEventListener('visibilitychange', onVisible)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [email.id])

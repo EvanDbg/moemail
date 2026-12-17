@@ -62,10 +62,10 @@ export async function GET(
     )
 
     // 获取消息总数（只统计接收的邮件）
-    const totalResult = await db.select({ count: sql<number>`count(*)` })
+    const isPoll = searchParams.get('poll') === '1'
+    const totalCount = isPoll ? null : Number((await db.select({ count: sql<number>`count(*)` })
       .from(messages)
-      .where(baseConditions)
-    const totalCount = Number(totalResult[0].count)
+      .where(baseConditions))[0].count)
 
     const conditions = [baseConditions]
 
@@ -84,6 +84,10 @@ export async function GET(
     }
 
     const results = await db.query.messages.findMany({
+      columns: {
+        id: true, fromAddress: true, toAddress: true, subject: true,
+        sentAt: true, receivedAt: true
+      },
       where: and(...conditions),
       orderBy: (messages, { desc }) => [
         desc(messages.receivedAt),

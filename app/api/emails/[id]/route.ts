@@ -95,10 +95,11 @@ export async function GET(
           )
     )
 
-    const totalResult = await db.select({ count: sql<number>`count(*)` })
+    const isPoll = searchParams.get('poll') === '1'
+    const wantFull = searchParams.get('full') === '1'
+    const totalCount = isPoll ? null : Number((await db.select({ count: sql<number>`count(*)` })
       .from(messages)
-      .where(baseConditions)
-    const totalCount = Number(totalResult[0].count)
+      .where(baseConditions))[0].count)
 
     const conditions = [baseConditions]
 
@@ -119,6 +120,10 @@ export async function GET(
     const orderByTime = messageType === 'sent' ? messages.sentAt : messages.receivedAt
     
     const results = await db.query.messages.findMany({
+      columns: wantFull ? undefined : {
+        id: true, fromAddress: true, toAddress: true, subject: true,
+        sentAt: true, receivedAt: true
+      },
       where: and(...conditions),
       orderBy: (messages, { desc }) => [
         desc(orderByTime),
@@ -144,8 +149,7 @@ export async function GET(
         from_address: msg?.fromAddress,
         to_address: msg?.toAddress,
         subject: msg.subject,
-        content: msg.content,
-        html: msg.html,
+        ...(wantFull ? { content: msg.content, html: msg.html } : {}),
         sent_at: msg.sentAt?.getTime(),
         received_at: msg.receivedAt?.getTime()
       })),
